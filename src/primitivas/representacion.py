@@ -10,7 +10,7 @@ def protected_div(left, right):
     return left / right
 
 def setup_gp_pset():
-    """Define el conjunto primitivo (Terminales y Funciones) para el TFG."""
+    """Define el conjunto primitivo (Terminales y Funciones)"""
     # Creamos un conjunto de primitivas tipado o genérico (aquí genérico con tipos float/bool)
     pset = gp.PrimitiveSet("MAIN", arity=5)
     
@@ -31,8 +31,7 @@ def setup_gp_pset():
     pset.addPrimitive(lambda x, y: 1.0 if x > y else 0.0, 2, name="gt")
     pset.addPrimitive(lambda cond, out1, out2: out1 if cond > 0.5 else out2, 3, name="if_then_else")
 
-    # Constantes efímeras (números aleatorios generados por el algoritmo)
-  # Constantes efímeras (números aleatorios generados por el algoritmo)
+    
     # Constantes efímeras (números aleatorios generados por el algoritmo)
     pset.addEphemeralConstant("rand100", functools.partial(random.uniform, -2.0, 2.0))
     return pset

@@ -5,7 +5,7 @@ from deap import base, creator, tools, gp
 from src.primitivas.representacion import setup_gp_pset  # O donde hayas puesto setup_gp_pset
 from src.backtest.fitness import evaluar_estrategia_trading
 
-def run_genetic_pipeline(df_master, n_generations=10, pop_size=50):
+def run_genetic_pipeline(df_master, n_generations=25, pop_size=100):
     """
     Orquesta el motor de Programación Genética usando DEAP.
     """
@@ -29,7 +29,7 @@ def run_genetic_pipeline(df_master, n_generations=10, pop_size=50):
     toolbox.register("evaluate", evaluar_estrategia_trading, pset=pset, df_master=df_master)
 
     # 4. Operadores genéticos
-    toolbox.register("select", tools.selTournament, tournsize=3)
+    toolbox.register("select", tools.selTournament, tournsize=4)
     toolbox.register("mate", gp.cxOnePoint)
     toolbox.register("mutate", gp.mutUniform, expr=toolbox.expr, pset=pset)
 
@@ -59,8 +59,12 @@ def run_genetic_pipeline(df_master, n_generations=10, pop_size=50):
 
     for gen in range(1, n_generations + 1):
         # Selección de la siguiente generación
-        offspring = toolbox.select(population, len(population))
+        elites = tools.selBest(population, k=2)
+        elites = list(map(toolbox.clone, elites))
+
+        offspring = toolbox.select(population, len(population)-2)
         offspring = list(map(toolbox.clone, offspring))
+        
 
         # Aplicar cruce y mutación (Crossover & Mutation)
         for child1, child2 in zip(offspring[::2], offspring[1::2]):
@@ -81,7 +85,7 @@ def run_genetic_pipeline(df_master, n_generations=10, pop_size=50):
             ind.fitness.values = fit
 
         # Reemplazar la población antigua por la descendencia
-        population[:] = offspring
+        population[:] = offspring + elites  
         hall_of_fame.update(population)
 
         # Imprimir métricas de la generación actual
@@ -93,4 +97,4 @@ def run_genetic_pipeline(df_master, n_generations=10, pop_size=50):
     print(f"Mejor Árbol Encontrado: {best_strategy}")
     print(f"Fitness (Sharpe Ajustado): {best_strategy.fitness.values[0]:.4f}")
 
-    return best_strategy
+    return best_strategy, pset  
