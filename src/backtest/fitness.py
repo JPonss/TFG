@@ -20,10 +20,20 @@ def evaluar_estrategia_trading(individual, pset, df_master):
     skew = df_master["IV_Skew_Put_Call"].values
     vrp = df_master["VRP"].values
     spx_returns = df_master["SPX_Return"].values
+    options_valid = (
+        df_master["options_valid"].values
+        if "options_valid" in df_master.columns
+        else np.ones(len(df_master), dtype=bool)
+    )
 
-    # 3. Simular la estrategia día a día (Vectorizado o mediante bucle rápido)
+    # 3. Simular la estrategia día a día respetando el circuit breaker
     signals = np.zeros(len(df_master))
     for i in range(len(df_master)):
+        if not options_valid[i]:
+            # Circuit breaker: mantener la última señal válida durante apagones del feed
+            signals[i] = signals[i - 1] if i > 0 else 0.0
+            continue
+
         try:
             # Evaluar el árbol con las variables del día i
             val = func(p2sma[i], vix[i], iv_atm[i], skew[i], vrp[i])
@@ -38,13 +48,16 @@ def evaluar_estrategia_trading(individual, pset, df_master):
 
     # 5. Calcular la función de Fitness: Ratio de Sharpe anualizado con control de riesgo
     excess_returns = strategy_returns  # Asumiendo tasa libre de riesgo ~ 0 para simplificar
-    if np.std(excess_returns) == 0:
+    std = np.std(excess_returns)
+    if std == 0 or np.isnan(std):
         sharpe_ratio = 0.0
     else:
-        sharpe_ratio = np.sqrt(252) * (np.mean(excess_returns) / np.std(excess_returns))
+        sharpe_ratio = np.sqrt(252) * (np.mean(excess_returns) / std)
 
-    # Opcional: Penalizar árboles demasiado largos (Bloat control) para cumplir requisitos de ingeniería
+    # Penalizar árboles demasiado largos (Bloat control) para cumplir requisitos de ingeniería
     penalty = 0.005 * len(individual)
     fitness_score = sharpe_ratio - penalty
+
+    return fitness_score,
 
     return fitness_score,

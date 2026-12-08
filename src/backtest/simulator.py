@@ -32,7 +32,7 @@ def calcular_metricas(returns: np.ndarray, signals: np.ndarray | None = None) ->
 
 
 def evaluar_detalle(individual, pset, df) -> dict:
-    """Ejecuta un árbol sintáctico sobre un DataFrame y devuelve todas sus métricas."""
+    """Ejecuta un árbol sintáctico sobre un DataFrame respetando el circuit breaker."""
     func = gp.compile(individual, pset)
 
     p2sma = df["Price_to_SMA20"].values
@@ -41,9 +41,14 @@ def evaluar_detalle(individual, pset, df) -> dict:
     skew = df["IV_Skew_Put_Call"].values
     vrp = df["VRP"].values
     spx_returns = df["SPX_Return"].values
+    options_valid = df["options_valid"].values if "options_valid" in df.columns else np.ones(len(df), dtype=bool)
 
     signals = np.zeros(len(df))
     for i in range(len(df)):
+        if not options_valid[i]:
+            # Circuit breaker: mantener la última señal válida sin operar a ciegas
+            signals[i] = signals[i - 1] if i > 0 else 0.0
+            continue
         try:
             val = func(p2sma[i], vix[i], iv_atm[i], skew[i], vrp[i])
             signals[i] = 1.0 if val > 0.5 else 0.0
